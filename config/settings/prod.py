@@ -11,7 +11,7 @@ ALLOWED_HOSTS = list(
     dict.fromkeys(
         [
             *ALLOWED_HOSTS,  # noqa: F405
-            "mymedia.onrender.com",
+            "mymedia-ozc5.onrender.com",
             ".onrender.com",
             *([RENDER_EXTERNAL_HOSTNAME] if RENDER_EXTERNAL_HOSTNAME else []),
         ]
@@ -46,3 +46,8 @@ X_FRAME_OPTIONS = "DENY"
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])  # noqa: F405
 if not CORS_ALLOWED_ORIGINS:
     CORS_ALLOW_ALL_ORIGINS = True
+
+INSTAGRAM_REDIRECT_URI = env(  # noqa: F405
+    "INSTAGRAM_REDIRECT_URI",
+    default="https://mymedia-ozc5.onrender.com/api/v1/instagram/callback/",
+)
