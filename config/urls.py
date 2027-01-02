@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.shortcuts import render
 from django.urls import include, path
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -32,21 +33,26 @@ class DocsSwaggerView(PublicInDebugMixin, SpectacularSwaggerView):
 
 @extend_schema(responses=OpenApiTypes.OBJECT)
 class RootStatusView(APIView):
-    """Public root endpoint returning API status and documentation links."""
+    """Public root endpoint serving the full Content Studio Web Dashboard (or JSON if requested)."""
 
     authentication_classes = []
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response(
-            {
-                "service": "MyMedia Content Studio API",
-                "status": "ok",
-                "api_base": "/api/v1/",
-                "docs_url": "/api/docs/",
-                "schema_url": "/api/schema/",
-            }
-        )
+        accept = request.META.get("HTTP_ACCEPT", "")
+        if request.query_params.get("format") == "json" or (
+            "application/json" in accept and "text/html" not in accept
+        ):
+            return Response(
+                {
+                    "service": "MyMedia Content Studio API",
+                    "status": "ok",
+                    "api_base": "/api/v1/",
+                    "docs_url": "/api/docs/",
+                    "schema_url": "/api/schema/",
+                }
+            )
+        return render(request, "studio_dashboard.html")
 
 api_v1_patterns = [
     path("", include("apps.common.urls")),

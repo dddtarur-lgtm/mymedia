@@ -90,6 +90,14 @@ class Bookmark(BaseModel):
                 condition=Q(hook__isnull=False),
                 name="unique_bookmark_hook",
             ),
+            models.CheckConstraint(
+                condition=(
+                    (Q(video__isnull=False) & Q(script__isnull=True) & Q(hook__isnull=True))
+                    | (Q(video__isnull=True) & Q(script__isnull=False) & Q(hook__isnull=True))
+                    | (Q(video__isnull=True) & Q(script__isnull=True) & Q(hook__isnull=False))
+                ),
+                name="bookmark_exactly_one_target",
+            ),
         ]
 
     def clean(self):

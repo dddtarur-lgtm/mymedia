@@ -83,3 +83,32 @@ class PublishingApiTests(APITestCase):
         self.assertEqual(ok.status_code, status.HTTP_200_OK)
         self.assertEqual(ok.data["username"], "oauth_user")
         self.assertNotIn("encrypted_token", ok.data)
+
+    def test_publication_schedule_cancel_status_and_disconnect(self):
+        created = self.client.post(
+            "/api/v1/publications/",
+            {"video": str(self.video.id), "type": "reel", "caption": "Cap"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        pub_id = created.data["id"]
+
+        sched = self.client.post(
+            f"/api/v1/publications/{pub_id}/schedule/",
+            {"scheduled_at": (timezone.now() + timedelta(hours=2)).isoformat()},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(sched.status_code, status.HTTP_200_OK)
+        self.assertEqual(sched.data["state"], "scheduled")
+
+        st = self.client.get(f"/api/v1/publications/{pub_id}/status/", **self.headers)
+        self.assertEqual(st.status_code, status.HTTP_200_OK)
+
+        cancelled = self.client.post(f"/api/v1/publications/{pub_id}/cancel/", {}, format="json", **self.headers)
+        self.assertEqual(cancelled.status_code, status.HTTP_200_OK)
+        self.assertEqual(cancelled.data["state"], "draft")
+
+        disc = self.client.post("/api/v1/instagram/disconnect/", {}, format="json", **self.headers)
+        self.assertEqual(disc.status_code, status.HTTP_200_OK)

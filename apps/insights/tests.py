@@ -35,3 +35,19 @@ class InsightsApiTests(APITestCase):
         )
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
         self.assertEqual(len(resp.data["retention_points"]), 3)
+
+    def test_compare_insights_endpoint(self):
+        v2 = Video.objects.create(title="Second Video")
+        self.client.post(
+            "/api/v1/insights/",
+            {"video": str(self.video.id), "captured_at": timezone.now().isoformat(), "views": 500},
+            format="json",
+            **self.headers,
+        )
+        comp = self.client.get(
+            f"/api/v1/insights/compare/?video_a={self.video.id}&video_b={v2.id}",
+            **self.headers,
+        )
+        self.assertEqual(comp.status_code, status.HTTP_200_OK)
+        self.assertEqual(comp.data["video_a"]["views"], 500)
+        self.assertIsNone(comp.data["video_b"])

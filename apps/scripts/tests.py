@@ -70,3 +70,16 @@ class ScriptsApiTests(APITestCase):
         self.assertEqual(final_resp.status_code, status.HTTP_200_OK)
         self.assertTrue(final_resp.data["is_final"])
         self.assertFalse(Script.objects.get(id=script_id).is_final)
+
+        # New version & reorder rows
+        nv = self.client.post(f"/api/v1/scripts/{v2_id}/new-version/", {}, format="json", **self.headers)
+        self.assertEqual(nv.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(nv.data["version"], 3)
+        row_ids = [r["id"] for r in nv.data["rows"]]
+        reordered = self.client.post(
+            f"/api/v1/scripts/{nv.data['id']}/reorder-rows/",
+            {"row_ids": list(reversed(row_ids))},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(reordered.status_code, status.HTTP_200_OK)

@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.db import transaction
 from rest_framework import serializers
 from .models import Script, ScriptRow
 
@@ -104,6 +105,7 @@ class ScriptSerializer(serializers.ModelSerializer):
         validate_rows_non_overlapping(rows_data)
         return rows_data
 
+    @transaction.atomic
     def create(self, validated_data):
         rows_data = validated_data.pop("rows", [])
         if "version" not in validated_data or not validated_data["version"]:
@@ -122,6 +124,7 @@ class ScriptSerializer(serializers.ModelSerializer):
             ScriptRow.objects.create(script=script, **row_data)
         return script
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         rows_data = validated_data.pop("rows", None)
         for attr, val in validated_data.items():

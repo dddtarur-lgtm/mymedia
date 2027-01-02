@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MyMedia Content Studio — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #17151c;
+      --card: #221f2b;
+      --surface: #2b2736;
+      --ink: #f5f1ee;
+      --muted: #b0a9ba;
+      --line: #38333f;
+      --coral: #ff6b6b;
+      --coral-strong: #d33a45;
+      --coral-soft: rgba(255, 107, 107, 0.16);
+      --mint: #3ec9b0;
+      --mint-soft: rgba(62, 201, 176, 0.16);
+      --yellow: #ffd43b;
+      --yellow-soft: rgba(255, 212, 59, 0.16);
+      --shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+    }
+    [data-theme="light"] {
+      --bg: #fbf7f4;
+      --card: #ffffff;
+      --surface: #f3eee9;
+      --ink: #221f2b;
+      --muted: #6b6673;
+      --line: #eee7e0;
+      --coral: #ff6b6b;
+      --coral-strong: #d33a45;
+      --coral-soft: #fde3df;
+      --mint: #1d9a84;
+      --mint-soft: #dff4ee;
+      --yellow: #b07d00;
+      --yellow-soft: #fff3cc;
+      --shadow: 0 10px 24px rgba(34, 31, 43, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      background: var(--card);
+      border-right: 1px solid var(--line);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px 16px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 8px;
+    }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--coral-strong), var(--coral));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 18px;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 14px;
+      border: 0;
+      border-radius: 14px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .nav-btn:hover { background: var(--surface); color: var(--ink); }
+    .nav-btn.active {
+      background: var(--coral-soft);
+      color: var(--coral);
+      font-weight: 700;
+    }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .main {
+      padding: 24px 28px 60px;
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .topbar h1 { margin: 0; font-size: 24px; font-weight: 800; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 9px 16px;
+      font: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { background: var(--surface); }
+    .btn-primary {
+      background: var(--coral-strong);
+      border-color: var(--coral-strong);
+      color: #fff;
+    }
+    .btn-primary:hover { opacity: 0.92; background: var(--coral-strong); }
+    .btn-danger { color: #ff6b6b; border-color: rgba(255,107,107,0.35); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+    .input, select, textarea {
+      width: 100%;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 14px;
+    }
+    .input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--coral);
+      border-color: transparent;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+    .stat-card .val { font-size: 24px; font-weight: 800; }
+    .stat-card .lbl { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .chip {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+    }
+    .video-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      gap: 14px;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .video-card:hover { transform: translateY(-2px); border-color: var(--coral); }
+    .thumb-reel {
+      width: 74px;
+      height: 132px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: var(--surface);
+      flex-shrink: 0;
+      border: 1px solid var(--line);
+    }
+    .thumb-yt {
+      width: 120px;
+      height: 68px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: var(--surface);
+      flex-shrink: 0;
+      border: 1px solid var(--line);
+    }
+    .thumb-placeholder {
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-mint { background: var(--mint-soft); color: var(--mint); }
+    .badge-coral { background: var(--coral-soft); color: var(--coral); }
+    .badge-yellow { background: var(--yellow-soft); color: var(--yellow); }
+    .badge-neutral { background: var(--surface); color: var(--muted); }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .panel h3 { margin: 0 0 12px; font-size: 16px; font-weight: 800; }
+    .list-item {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      width: min(860px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--ink);
+      color: var(--bg);
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 200;
+      display: none;
+    }
+    .toast.show { display: block; }
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">+</div>
+        <div>
+          <div style="font-weight:800;font-size:15px;">Content Studio</div>
+          <div class="muted" id="profile-name">Loading...</div>
+        </div>
+      </div>
+      <button class="nav-btn active" onclick="switchTab('videos')">Videos & Overview <span class="badge badge-neutral" id="nav-videos-count">0</span></button>
+      <button class="nav-btn" onclick="switchTab('calendar')">Calendar <span class="badge badge-neutral" id="nav-cal-count">0</span></button>
+      <button class="nav-btn" onclick="switchTab('library')">Library <span class="badge badge-neutral" id="nav-lib-count">0</span></button>
+      <button class="nav-btn" onclick="switchTab('notifications')">AI Notifications <span class="badge badge-coral" id="nav-notif-count">0</span></button>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-primary" onclick="openNewVideoModal()">+ New Video</button>
+        <button class="btn" onclick="toggleTheme()">Toggle Light / Dark</button>
+        <a class="btn" href="/api/docs/" target="_blank">Swagger API Docs ↗</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <h1 id="page-title">Studio Overview</h1>
+          <div class="muted" id="page-subtitle">Manage videos, scripts, parts, links, calendar, library &amp; AI updates</div>
+        </div>
+        <div class="row">
+          <input id="search-input" class="input" style="width:240px;" placeholder="Search videos..." oninput="renderVideos()" />
+          <button class="btn" onclick="loadAll()">↻ Refresh</button>
+        </div>
+      </div>
+
+      <!-- TAB: VIDEOS -->
+      <section id="tab-videos">
+        <div class="stats-grid" id="stats-grid"></div>
+        <div class="chips" id="status-chips"></div>
+        <div class="video-grid" id="video-grid"></div>
+      </section>
+
+      <!-- TAB: CALENDAR -->
+      <section id="tab-calendar" style="display:none;">
+        <div class="panel">
+          <h3>Schedule Video</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label>Video</label>
+              <select id="cal-video"></select>
+            </div>
+            <div class="field">
+              <label>Date &amp; Time</label>
+              <input id="cal-date" type="datetime-local" class="input" />
+            </div>
+            <div class="field">
+              <label>Platform</label>
+              <select id="cal-platform">
+                <option value="instagram">Instagram</option>
+                <option value="youtube">YouTube</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Notes</label>
+              <input id="cal-notes" class="input" placeholder="Posting notes..." />
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="createCalendarPost()">Schedule Post</button>
+        </div>
+        <div class="panel">
+          <h3>Planned Posts</h3>
+          <div id="calendar-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB: LIBRARY -->
+      <section id="tab-library" style="display:none;">
+        <div class="panel">
+          <h3>Add to Library</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label>Type</label>
+              <select id="lib-type">
+                <option value="hook">Hook</option>
+                <option value="prompt_template">Prompt Template</option>
+                <option value="text_style">Text Style</option>
+                <option value="lesson">Lesson</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Name / Language / Category</label>
+              <input id="lib-name" class="input" placeholder="Name (for template) or en/gu/hi (for hook)" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Content</label>
+            <textarea id="lib-text" rows="2" placeholder="Hook text, prompt template body, or lesson..."></textarea>
+          </div>
+          <button class="btn btn-primary" onclick="createLibraryItem()">Save to Library</button>
+        </div>
+        <div class="grid-2">
+          <div class="panel"><h3>Hooks</h3><div id="lib-hooks"></div></div>
+          <div class="panel"><h3>Templates &amp; Styles</h3><div id="lib-templates"></div></div>
+        </div>
+        <div class="panel"><h3>Lessons</h3><div id="lib-lessons"></div></div>
+      </section>
+
+      <!-- TAB: NOTIFICATIONS -->
+      <section id="tab-notifications" style="display:none;">
+        <div class="panel">
+          <h3>AI Activity Notifications</h3>
+          <div id="notif-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: NEW VIDEO -->
+  <div class="modal-backdrop" id="new-video-modal">
+    <div class="modal" style="max-width:520px;">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px;">
+        <h2 style="margin:0;">New Video</h2>
+        <button class="btn btn-sm" onclick="closeModal('new-video-modal')">✕</button>
+      </div>
+      <div class="field"><label>Title *</label><input id="nv-title" class="input" placeholder="e.g. 5 Checks Website Reel" /></div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Platform</label>
+          <select id="nv-platform">
+            <option value="Instagram">Instagram</option>
+            <option value="YouTube">YouTube</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select id="nv-status">
+            <option value="idea">Idea</option>
+            <option value="script">Script</option>
+            <option value="prompts">Prompts</option>
+            <option value="generating">Generating</option>
+            <option value="editing">Editing</option>
+            <option value="ready">Ready</option>
+            <option value="posted">Posted</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Topic</label><input id="nv-topic" class="input" /></div>
+      <div class="field"><label>Goal</label><input id="nv-goal" class="input" /></div>
+      <div class="row" style="justify-content:flex-end;margin-top:16px;">
+        <button class="btn" onclick="closeModal('new-video-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="createVideo()">Create Video</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: VIDEO DETAIL & ALL OPERATIONS -->
+  <div class="modal-backdrop" id="detail-modal">
+    <div class="modal">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0;" id="dt-heading">Video Detail</h2>
+          <div class="muted" id="dt-code"></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-danger btn-sm" onclick="deleteCurrentVideo()">Delete Video</button>
+          <button class="btn btn-sm" onclick="closeModal('detail-modal')">✕</button>
+        </div>
+      </div>
+
+      <div class="chips" id="dt-tabs">
+        <button class="chip active" onclick="switchDetailTab('info', this)">Info &amp; Links</button>
+        <button class="chip" onclick="switchDetailTab('script', this)">Script</button>
+        <button class="chip" onclick="switchDetailTab('parts', this)">Parts</button>
+        <button class="chip" onclick="switchDetailTab('insights', this)">Insights</button>
+      </div>
+
+      <!-- Detail: Info & Links -->
+      <div id="dt-tab-info">
+        <div class="grid-2">
+          <div class="field"><label>Title</label><input id="dt-title" class="input" /></div>
+          <div class="field">
+            <label>Status</label>
+            <select id="dt-status">
+              <option value="idea">Idea</option>
+              <option value="script">Script</option>
+              <option value="prompts">Prompts</option>
+              <option value="generating">Generating</option>
+              <option value="editing">Editing</option>
+              <option value="ready">Ready</option>
+              <option value="posted">Posted</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Platform</label>
+            <select id="dt-platform">
+              <option value="Instagram">Instagram</option>
+              <option value="YouTube">YouTube</option>
+            </select>
+          </div>
+          <div class="field"><label>Topic</label><input id="dt-topic" class="input" /></div>
+        </div>
+        <div class="field"><label>Goal</label><input id="dt-goal" class="input" /></div>
+        <button class="btn btn-primary btn-sm" onclick="saveVideoDetails()">Save Video Info</button>
+
+        <hr style="border:0;border-top:1px solid var(--line);margin:18px 0;" />
+        <h3>Add / Update Link (Auto-Extract Cover &amp; Title)</h3>
+        <div class="grid-2">
+          <div class="field"><label>URL</label><input id="dt-link-url" class="input" placeholder="https://www.instagram.com/reel/..." /></div>
+          <div class="field">
+            <label>Kind</label>
+            <select id="dt-link-kind">
+              <option value="posted">Published / Posted</option>
+              <option value="reference">Reference</option>
+              <option value="tool">Tool</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="extractAndSaveLink()">Extract &amp; Save Link</button>
+        <div id="dt-links-list" style="margin-top:12px;"></div>
+
+        <hr style="border:0;border-top:1px solid var(--line);margin:18px 0;" />
+        <h3>Add Image URL</h3>
+        <div class="row">
+          <input id="dt-image-url" class="input" style="flex:1;" placeholder="https://..." />
+          <button class="btn btn-sm" onclick="addVideoImage()">Add Image</button>
+        </div>
+      </div>
+
+      <!-- Detail: Script -->
+      <div id="dt-tab-script" style="display:none;">
+        <div class="grid-2">
+          <div class="field">
+            <label>Language</label>
+            <select id="sc-lang">
+              <option value="en">English (en)</option>
+              <option value="gu">Gujarati (gu)</option>
+              <option value="hi">Hindi (hi)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Final Script?</label>
+            <select id="sc-final">
+              <option value="true">Yes (Final)</option>
+              <option value="false">Draft</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Hook</label><input id="sc-hook" class="input" /></div>
+        <div class="field"><label>Script Body</label><textarea id="sc-body" rows="6"></textarea></div>
+        <div class="field"><label>Caption</label><textarea id="sc-caption" rows="2"></textarea></div>
+        <div class="field"><label>CTA</label><input id="sc-cta" class="input" /></div>
+        <button class="btn btn-primary btn-sm" onclick="saveScript()">Save Script</button>
+      </div>
+
+      <!-- Detail: Parts -->
+      <div id="dt-tab-parts" style="display:none;">
+        <div class="panel" style="background:var(--surface);">
+          <h3>Add Part</h3>
+          <div class="grid-2">
+            <div class="field"><label>Duration (sec)</label><input id="pt-dur" type="number" class="input" value="8" /></div>
+            <div class="field">
+              <label>Status</label>
+              <select id="pt-status">
+                <option value="pending">Pending</option>
+                <option value="generating">Generating</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>Text / Prompt</label><textarea id="pt-notes" rows="2"></textarea></div>
+          <div class="field"><label>Link URL</label><input id="pt-link" class="input" /></div>
+          <button class="btn btn-primary btn-sm" onclick="addPart()">+ Add Part</button>
+        </div>
+        <div id="dt-parts-list"></div>
+      </div>
+
+      <!-- Detail: Insights -->
+      <div id="dt-tab-insights" style="display:none;">
+        <div class="grid-2">
+          <div class="field"><label>Views</label><input id="in-views" type="number" class="input" value="0" /></div>
+          <div class="field"><label>3s Retention (%)</label><input id="in-ret" type="number" step="0.1" class="input" value="0" /></div>
+          <div class="field"><label>Avg Watch (s)</label><input id="in-avg" type="number" step="0.1" class="input" value="0" /></div>
+          <div class="field"><label>Likes / Sends / Saves (comma sep)</label><input id="in-eng" class="input" placeholder="100, 20, 15" /></div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="addInsight()">Save Insights</button>
+        <div id="dt-insights-list" style="margin-top:14px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API = '/api/v1/open';
+    const STATUSES = ['all', 'idea', 'script', 'prompts', 'generating', 'editing', 'ready', 'posted'];
+    let overviewData = { counts: {}, videos: [], planned_posts: [], profile: {} };
+    let currentStatus = 'all';
+    let activeVideoId = null;
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      localStorage.setItem('mymedia_theme', next);
+    }
+    (function initTheme() {
+      const saved = localStorage.getItem('mymedia_theme');
+      if (saved) document.documentElement.setAttribute('data-theme', saved);
+    })();
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(API + path, {
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      });
+      const text = await res.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { detail: text }; }
+      if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+      return data;
+    }
+
+    function switchTab(tab) {
+      ['videos', 'calendar', 'library', 'notifications'].forEach((t, i) => {
+        document.getElementById('tab-' + t).style.display = t === tab ? 'block' : 'none';
+        document.querySelectorAll('.nav-btn')[i].classList.toggle('active', t === tab);
+      });
+      const titles = {
+        videos: 'Studio Overview',
+        calendar: 'Content Calendar',
+        library: 'Hooks, Templates & Lessons',
+        notifications: 'AI Activity Notifications',
+      };
+      document.getElementById('page-title').textContent = titles[tab];
+      if (tab === 'calendar') loadCalendar();
+      if (tab === 'library') loadLibrary();
+      if (tab === 'notifications') loadNotifications();
+    }
+
+    function switchDetailTab(tab, btn) {
+      ['info', 'script', 'parts', 'insights'].forEach(t => {
+        document.getElementById('dt-tab-' + t).style.display = t === tab ? 'block' : 'none';
+      });
+      document.querySelectorAll('#dt-tabs .chip').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function openNewVideoModal() { document.getElementById('new-video-modal').classList.add('open'); }
+
+    function statusBadgeClass(st) {
+      if (st === 'ready' || st === 'posted') return 'badge-mint';
+      if (st === 'editing' || st === 'generating') return 'badge-coral';
+      return 'badge-yellow';
+    }
+
+    async function loadAll() {
+      try {
+        overviewData = await api('/overview/');
+        document.getElementById('profile-name').textContent = overviewData.profile?.name || 'Content Studio';
+        document.getElementById('nav-videos-count').textContent = overviewData.videos?.length || 0;
+        const lib = overviewData.library_counts || {};
+        document.getElementById('nav-lib-count').textContent = (lib.hooks || 0) + (lib.templates || 0) + (lib.lessons || 0);
+        document.getElementById('nav-cal-count').textContent = overviewData.planned_posts?.length || 0;
+        renderStats();
+        renderChips();
+        renderVideos();
+        loadNotifications();
+      } catch (e) {
+        toast('Error loading studio: ' + e.message);
+      }
+    }
+
+    function renderStats() {
+      const c = overviewData.counts || {};
+      const items = [
+        ['total', 'Total Videos'],
+        ['idea', 'Idea'],
+        ['script', 'Script'],
+        ['editing', 'Editing'],
+        ['ready', 'Ready'],
+        ['posted', 'Posted'],
+      ];
+      document.getElementById('stats-grid').innerHTML = items.map(([k, lbl]) => `
+        <div class="stat-card" onclick="setStatus('${k === 'total' ? 'all' : k}')">
+          <div class="val">${c[k] ?? 0}</div>
+          <div class="lbl">${lbl}</div>
+        </div>
+      `).join('');
+    }
+
+    function setStatus(st) { currentStatus = st; renderChips(); renderVideos(); }
+
+    function renderChips() {
+      document.getElementById('status-chips').innerHTML = STATUSES.map(st => `
+        <button class="chip ${currentStatus === st ? 'active' : ''}" onclick="setStatus('${st}')">
+          ${st === 'all' ? 'All' : st.charAt(0).toUpperCase() + st.slice(1)}
+        </button>
+      `).join('');
+    }
+
+    function renderVideos() {
+      const q = (document.getElementById('search-input').value || '').toLowerCase();
+      const list = (overviewData.videos || []).filter(v => {
+        if (currentStatus !== 'all' && v.status !== currentStatus) return false;
+        if (q && !(v.title || '').toLowerCase().includes(q) && !(v.short_code || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const grid = document.getElementById('video-grid');
+      if (!list.length) {
+        grid.innerHTML = '<div class="panel">No videos found. Click <b>+ New Video</b> to create one.</div>';
+        return;
+      }
+      grid.innerHTML = list.map(v => {
+        const isYt = (v.platform || '').toLowerCase() === 'youtube';
+        const thumbClass = isYt ? 'thumb-yt' : 'thumb-reel';
+        const cover = v.cover_url || v.published_link?.thumbnail_url || '';
+        const title = v.published_link?.title || v.title;
+        return `
+          <div class="video-card" onclick="openVideoDetail('${v.id}')">
+            ${cover
+              ? `<img class="${thumbClass}" src="${cover}" alt="" referrerpolicy="no-referrer" />`
+              : `<div class="${thumbClass} thumb-placeholder">${isYt ? '16:9' : '9:16'}</div>`}
+            <div style="flex:1;min-width:0;">
+              <div class="row" style="gap:6px;margin-bottom:6px;">
+                <span class="badge ${statusBadgeClass(v.status)}">${v.status}</span>
+                <span class="badge badge-neutral">${v.short_code || ''}</span>
+              </div>
+              <div style="font-weight:700;font-size:15px;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${escapeHtml(title)}</div>
+              <div class="muted">${v.platform || 'Instagram'} ${v.views != null ? '• ' + v.views + ' views' : ''}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    async function createVideo() {
+      const title = document.getElementById('nv-title').value.trim();
+      if (!title) return toast('Title is required');
+      try {
+        await api('/videos/', {
+          method: 'POST',
+          body: JSON.stringify({
+            title,
+            platform: document.getElementById('nv-platform').value,
+            status: document.getElementById('nv-status').value,
+            topic: document.getElementById('nv-topic').value.trim(),
+            goal: document.getElementById('nv-goal').value.trim(),
+          }),
+        });
+        document.getElementById('nv-title').value = '';
+        closeModal('new-video-modal');
+        toast('Video created');
+        loadAll();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function openVideoDetail(id) {
+      activeVideoId = id;
+      document.getElementById('detail-modal').classList.add('open');
+      switchDetailTab('info', document.querySelector('#dt-tabs .chip'));
+      try {
+        const b = await api(`/videos/${id}/`);
+        const v = b.video;
+        document.getElementById('dt-heading').textContent = v.title;
+        document.getElementById('dt-code').textContent = `${v.short_code} • ${v.id}`;
+        document.getElementById('dt-title').value = v.title || '';
+        document.getElementById('dt-status').value = v.status || 'idea';
+        document.getElementById('dt-platform').value = v.platform || 'Instagram';
+        document.getElementById('dt-topic').value = v.topic || '';
+        document.getElementById('dt-goal').value = v.goal || '';
+
+        const sc = b.script || {};
+        document.getElementById('sc-lang').value = sc.language || 'en';
+        document.getElementById('sc-final').value = String(!!sc.is_final);
+        document.getElementById('sc-hook').value = sc.hook || '';
+        document.getElementById('sc-body').value = sc.body || '';
+        document.getElementById('sc-caption').value = sc.caption || '';
+        document.getElementById('sc-cta').value = sc.cta || '';
+
+        document.getElementById('dt-links-list').innerHTML = (b.links || []).map(l => `
+          <div class="list-item">
+            <div style="min-width:0;flex:1;">
+              <div><span class="badge badge-mint">${l.kind}</span> <b>${escapeHtml(l.title || l.url)}</b></div>
+              <div class="muted" style="word-break:break-all;">${escapeHtml(l.url)}</div>
+            </div>
+            ${l.thumbnail_url ? `<img src="${l.thumbnail_url}" style="width:40px;height:56px;object-fit:cover;border-radius:8px;" />` : ''}
+          </div>
+        `).join('') || '<div class="muted">No links yet.</div>';
+
+        document.getElementById('dt-parts-list').innerHTML = (b.parts || []).map(p => `
+          <div class="list-item">
+            <div>
+              <div><b>Part ${p.order}</b> <span class="badge badge-yellow">${p.status}</span> <span class="badge badge-neutral">${p.duration_s}s</span></div>
+              <div class="muted" style="margin-top:4px;">${escapeHtml(p.problem_notes || 'No prompt/text')}</div>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="deletePart('${p.id}')">Delete</button>
+          </div>
+        `).join('') || '<div class="muted">No parts yet.</div>';
+
+        document.getElementById('dt-insights-list').innerHTML = (b.insights || []).map(i => `
+          <div class="list-item">
+            <div><b>${i.views} views</b> • ${i.retention_3s}% 3s retention • ${i.avg_watch_s}s avg</div>
+            <span class="badge badge-neutral">${i.language}</span>
+          </div>
+        `).join('') || '<div class="muted">No insights yet.</div>';
+      } catch (e) { toast(e.message); }
+    }
+
+    async function saveVideoDetails() {
+      try {
+        await api(`/videos/${activeVideoId}/`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title: document.getElementById('dt-title').value.trim(),
+            status: document.getElementById('dt-status').value,
+            platform: document.getElementById('dt-platform').value,
+            topic: document.getElementById('dt-topic').value.trim(),
+            goal: document.getElementById('dt-goal').value.trim(),
+          }),
+        });
+        toast('Video updated');
+        loadAll();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function deleteCurrentVideo() {
+      if (!confirm('Move this video to trash?')) return;
+      try {
+        await api(`/videos/${activeVideoId}/`, { method: 'DELETE' });
+        closeModal('detail-modal');
+        toast('Video moved to trash');
+        loadAll();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function extractAndSaveLink() {
+      const url = document.getElementById('dt-link-url').value.trim();
+      if (!url) return toast('Enter a URL');
+      try {
+        const meta = await api('/unfurl/?url=' + encodeURIComponent(url));
+        await api(`/videos/${activeVideoId}/links/`, {
+          method: 'POST',
+          body: JSON.stringify({
+            url: meta.url || url,
+            kind: document.getElementById('dt-link-kind').value,
+            title: meta.title || url,
+            platform: meta.platform || '',
+            description: meta.description || '',
+            thumbnail_url: meta.thumbnail_url || '',
+            author: meta.author || '',
+          }),
+        });
+        document.getElementById('dt-link-url').value = '';
+        toast('Link extracted & saved');
+        openVideoDetail(activeVideoId);
+        loadAll();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function addVideoImage() {
+      const image_url = document.getElementById('dt-image-url').value.trim();
+      if (!image_url) return toast('Enter an image URL');
+      try {
+        await api(`/videos/${activeVideoId}/images/`, {
+          method: 'POST',
+          body: JSON.stringify({ image_url, role: 'reference' }),
+        });
+        document.getElementById('dt-image-url').value = '';
+        toast('Image added');
+      } catch (e) { toast(e.message); }
+    }
+
+    async function saveScript() {
+      try {
+        await api(`/videos/${activeVideoId}/script/`, {
+          method: 'POST',
+          body: JSON.stringify({
+            language: document.getElementById('sc-lang').value,
+            is_final: document.getElementById('sc-final').value === 'true',
+            hook: document.getElementById('sc-hook').value,
+            body: document.getElementById('sc-body').value,
+            caption: document.getElementById('sc-caption').value,
+            cta: document.getElementById('sc-cta').value,
+          }),
+        });
+        toast('Script saved');
+      } catch (e) { toast(e.message); }
+    }
+
+    async function addPart() {
+      try {
+        await api(`/videos/${activeVideoId}/parts/`, {
+          method: 'POST',
+          body: JSON.stringify({
+            duration_s: parseInt(document.getElementById('pt-dur').value || '8', 10),
+            status: document.getElementById('pt-status').value,
+            problem_notes: document.getElementById('pt-notes').value,
+            link_url: document.getElementById('pt-link').value.trim(),
+          }),
+        });
+        document.getElementById('pt-notes').value = '';
+        document.getElementById('pt-link').value = '';
+        toast('Part added');
+        openVideoDetail(activeVideoId);
+      } catch (e) { toast(e.message); }
+    }
+
+    async function deletePart(partId) {
+      try {
+        await api(`/videos/${activeVideoId}/parts/${partId}/`, { method: 'DELETE' });
+        toast('Part deleted');
+        openVideoDetail(activeVideoId);
+      } catch (e) { toast(e.message); }
+    }
+
+    async function addInsight() {
+      const eng = (document.getElementById('in-eng').value || '').split(',').map(x => parseInt(x.trim() || '0', 10));
+      try {
+        await api(`/videos/${activeVideoId}/insights/`, {
+          method: 'POST',
+          body: JSON.stringify({
+            views: parseInt(document.getElementById('in-views').value || '0', 10),
+            retention_3s: parseFloat(document.getElementById('in-ret').value || '0'),
+            avg_watch_s: parseFloat(document.getElementById('in-avg').value || '0'),
+            likes: eng[0] || 0,
+            sends: eng[1] || 0,
+            saves: eng[2] || 0,
+          }),
+        });
+        toast('Insights saved');
+        openVideoDetail(activeVideoId);
+      } catch (e) { toast(e.message); }
+    }
+
+    async function loadCalendar() {
+      const sel = document.getElementById('cal-video');
+      sel.innerHTML = (overviewData.videos || []).map(v => `<option value="${v.id}">${escapeHtml(v.title)}</option>`).join('');
+      const data = await api('/calendar/');
+      document.getElementById('calendar-list').innerHTML = (data.results || []).map(p => `
+        <div class="list-item">
+          <div><b>${escapeHtml(p.notes || p.video)}</b><div class="muted">${new Date(p.planned_at).toLocaleString()}</div></div>
+          <span class="badge badge-mint">${p.platform}</span>
+        </div>
+      `).join('') || '<div class="muted">No planned posts.</div>';
+    }
+
+    async function createCalendarPost() {
+      const dt = document.getElementById('cal-date').value;
+      if (!dt) return toast('Pick a date & time');
+      try {
+        await api('/calendar/', {
+          method: 'POST',
+          body: JSON.stringify({
+            video: document.getElementById('cal-video').value,
+            planned_at: new Date(dt).toISOString(),
+            platform: document.getElementById('cal-platform').value,
+            notes: document.getElementById('cal-notes').value.trim(),
+          }),
+        });
+        toast('Scheduled!');
+        loadCalendar();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function loadLibrary() {
+      const data = await api('/library/');
+      document.getElementById('lib-hooks').innerHTML = (data.hooks || []).map(h => `
+        <div class="list-item"><div>${escapeHtml(h.text)}</div><span class="badge badge-yellow">${h.language}</span></div>
+      `).join('') || '<div class="muted">No hooks yet.</div>';
+      document.getElementById('lib-templates').innerHTML = (data.templates || []).map(t => `
+        <div class="list-item"><div><b>${escapeHtml(t.name)}</b><div class="muted">${escapeHtml(t.body)}</div></div><span class="badge badge-mint">${t.kind}</span></div>
+      `).join('') || '<div class="muted">No templates yet.</div>';
+      document.getElementById('lib-lessons').innerHTML = (data.lessons || []).map(l => `
+        <div class="list-item"><div>${escapeHtml(l.text)}</div></div>
+      `).join('') || '<div class="muted">No lessons yet.</div>';
+    }
+
+    async function createLibraryItem() {
+      const item_type = document.getElementById('lib-type').value;
+      const nameOrLang = document.getElementById('lib-name').value.trim();
+      const text = document.getElementById('lib-text').value.trim();
+      if (!text) return toast('Content is required');
+      const body = { item_type };
+      if (item_type === 'hook') { body.text = text; body.language = nameOrLang || 'en'; }
+      else if (item_type === 'lesson') { body.text = text; }
+      else { body.name = nameOrLang || 'Untitled'; body.body = text; }
+      try {
+        await api('/library/', { method: 'POST', body: JSON.stringify(body) });
+        document.getElementById('lib-text').value = '';
+        toast('Saved to Library');
+        loadLibrary();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function loadNotifications() {
+      try {
+        const data = await api('/notifications/');
+        const items = data.results || [];
+        document.getElementById('nav-notif-count').textContent = items.length;
+        document.getElementById('notif-list').innerHTML = items.map(n => `
+          <div class="list-item" style="cursor:pointer;" onclick="${n.video_id ? `openVideoDetail('${n.video_id}')` : ''}">
+            <div>
+              <div><b>${escapeHtml(n.title)}</b></div>
+              <div class="muted">${escapeHtml(n.message)}</div>
+            </div>
+            <span class="badge badge-mint">${new Date(n.created_at).toLocaleTimeString()}</span>
+          </div>
+        `).join('') || '<div class="muted">No AI notifications yet.</div>';
+      } catch {}
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>

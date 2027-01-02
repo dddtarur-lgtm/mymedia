@@ -1,3 +1,5 @@
+from django.db import IntegrityError
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -93,7 +95,14 @@ class PublicationViewSet(viewsets.ModelViewSet):
             existing = Publication.objects.filter(idempotency_key=idem_key).first()
             if existing:
                 return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
-        return super().create(request, *args, **kwargs)
+        try:
+            return super().create(request, *args, **kwargs)
+        except IntegrityError:
+            if idem_key:
+                existing = Publication.objects.filter(idempotency_key=idem_key).first()
+                if existing:
+                    return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
+            raise
 
     @action(detail=True, methods=["post"])
     def schedule(self, request, pk=None):
@@ -110,6 +119,8 @@ class PublicationViewSet(viewsets.ModelViewSet):
                 {"scheduled_at": ["Valid ISO datetime is required."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if timezone.is_naive(scheduled_at):
+            scheduled_at = timezone.make_aware(scheduled_at, timezone.get_current_timezone())
         pub.scheduled_at = scheduled_at
         pub.state = Publication.STATE_SCHEDULED
         pub.save(update_fields=["scheduled_at", "state", "updated_at"])

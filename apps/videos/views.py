@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
+from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -159,7 +160,7 @@ class SearchView(APIView):
 
     def get(self, request):
         qs = Video.objects.select_related("cover").prefetch_related(
-            "tags", "scripts", "parts__files", "links"
+            "tags", "scripts", "parts__files", "insights", "links"
         ).all()
         q = request.query_params.get("q", "").strip()
         if q:
@@ -190,6 +191,8 @@ class SearchView(APIView):
         if date_from:
             dt = parse_datetime(date_from)
             if dt is not None:
+                if timezone.is_naive(dt):
+                    dt = timezone.make_aware(dt)
                 qs = qs.filter(updated_at__gte=dt)
             else:
                 d = parse_date(date_from)
@@ -200,6 +203,8 @@ class SearchView(APIView):
         if date_to:
             dt = parse_datetime(date_to)
             if dt is not None:
+                if timezone.is_naive(dt):
+                    dt = timezone.make_aware(dt)
                 qs = qs.filter(updated_at__lte=dt)
             else:
                 d = parse_date(date_to)
@@ -222,5 +227,5 @@ class SearchView(APIView):
 
         paginator = StandardResultsPagination()
         page = paginator.paginate_queryset(qs, request)
-        serializer = VideoSerializer(page, many=True)
+        serializer = VideoSerializer(page, many=True, context={"request": request})
         return paginator.get_paginated_response(serializer.data)

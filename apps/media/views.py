@@ -1,6 +1,8 @@
 import mimetypes
+import os
+import tempfile
 from django.conf import settings
-from django.core.files.base import ContentFile
+from django.core.files import File as DjangoFile
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
@@ -40,7 +42,7 @@ class FileViewSet(viewsets.ModelViewSet):
         video = get_object_or_404(Video, id=data["video"])
         part = None
         if data.get("part"):
-            part = get_object_or_404(Part, id=data["part"])
+            part = get_object_or_404(Part, id=data["part"], video=video)
 
         validate_file_metadata(data["kind"], data["original_name"], data["size"])
 
@@ -58,6 +60,11 @@ class FileViewSet(viewsets.ModelViewSet):
         )
         return Response(FileSerializer(file_obj).data, status=status.HTTP_201_CREATED)
 
+    def _staging_path(self, file_id) -> str:
+        staging_dir = os.path.join(tempfile.gettempdir(), "mymedia_uploads")
+        os.makedirs(staging_dir, exist_ok=True)
+        return os.path.join(staging_dir, f"{file_id}.part")
+
     @action(detail=True, methods=["post"], url_path="resume-upload", throttle_classes=[UploadRateThrottle])
     def resume_upload(self, request, pk=None):
         file_obj = self.get_object()
@@ -68,11 +75,11 @@ class FileViewSet(viewsets.ModelViewSet):
         chunk_bytes = chunk.read()
         limits = settings.VALIDATION_LIMITS
         max_bytes = (
-            limits.get("MAX_VIDEO_SIZE_BYTES", 200 * 1024 * 1024)
+            limits.get("VIDEO_MAX_BYTES", 200 * 1024 * 1024)
             if file_obj.kind == File.KIND_VIDEO
-            else limits.get("MAX_AUDIO_SIZE_BYTES", 50 * 1024 * 1024)
+            else limits.get("AUDIO_MAX_BYTES", 50 * 1024 * 1024)
             if file_obj.kind == File.KIND_AUDIO
-            else limits.get("MAX_IMAGE_SIZE_BYTES", 20 * 1024 * 1024)
+            else limits.get("IMAGE_MAX_BYTES", 20 * 1024 * 1024)
         )
         if (file_obj.uploaded_bytes + len(chunk_bytes)) > max_bytes:
             return Response(
@@ -80,44 +87,60 @@ class FileViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if not file_obj.upload:
-            rel_path = random_upload_path(file_obj, file_obj.original_name or "upload.bin")
-            file_obj.upload.save(rel_path.split("/")[-1], ContentFile(chunk_bytes), save=False)
-            file_obj.uploaded_bytes = len(chunk_bytes)
-        else:
-            file_obj.upload.open("ab")
-            try:
-                file_obj.upload.write(chunk_bytes)
-            finally:
-                file_obj.upload.close()
-            file_obj.uploaded_bytes += len(chunk_bytes)
+        staging_path = self._staging_path(file_obj.id)
+        with open(staging_path, "ab") as staging_file:
+            staging_file.write(chunk_bytes)
 
+        file_obj.uploaded_bytes += len(chunk_bytes)
         file_obj.upload_status = File.UPLOAD_UPLOADING
-        file_obj.save(update_fields=["upload", "uploaded_bytes", "upload_status", "updated_at"])
+        file_obj.save(update_fields=["uploaded_bytes", "upload_status", "updated_at"])
         return Response(FileSerializer(file_obj).data)
 
     @action(detail=True, methods=["post"], url_path="finish-upload", throttle_classes=[UploadRateThrottle])
     def finish_upload(self, request, pk=None):
         file_obj = self.get_object()
-        if not file_obj.upload:
+        staging_path = self._staging_path(file_obj.id)
+
+        if os.path.exists(staging_path):
+            actual_size = os.path.getsize(staging_path)
+            with open(staging_path, "rb") as staging_file:
+                header = staging_file.read(32)
+            detected_mime = validate_file_metadata(
+                file_obj.kind,
+                file_obj.original_name or "upload.bin",
+                actual_size,
+                header=header,
+            )
+            rel_path = random_upload_path(file_obj, file_obj.original_name or "upload.bin")
+            try:
+                with open(staging_path, "rb") as staging_file:
+                    file_obj.upload.save(
+                        rel_path.split("/")[-1],
+                        DjangoFile(staging_file),
+                        save=False,
+                    )
+            finally:
+                if os.path.exists(staging_path):
+                    os.remove(staging_path)
+        elif file_obj.upload:
+            file_obj.upload.open("rb")
+            try:
+                header = file_obj.upload.read(32)
+                actual_size = file_obj.upload.size
+            finally:
+                file_obj.upload.close()
+            detected_mime = validate_file_metadata(
+                file_obj.kind, file_obj.original_name or file_obj.upload.name, actual_size, header=header
+            )
+        else:
             return Response({"file": ["No uploaded data found."]}, status=status.HTTP_400_BAD_REQUEST)
 
-        file_obj.upload.open("rb")
-        try:
-            header = file_obj.upload.read(32)
-            actual_size = file_obj.upload.size
-        finally:
-            file_obj.upload.close()
-
-        detected_mime = validate_file_metadata(
-            file_obj.kind, file_obj.original_name or file_obj.upload.name, actual_size, header=header
-        )
         file_obj.size = actual_size
         file_obj.uploaded_bytes = actual_size
         if detected_mime:
             file_obj.mime = detected_mime
         file_obj.upload_status = File.UPLOAD_COMPLETED
-        file_obj.save(update_fields=["size", "uploaded_bytes", "mime", "upload_status", "updated_at"])
+        file_obj.save(update_fields=["upload", "size", "uploaded_bytes", "mime", "upload_status", "updated_at"])
         return Response(FileSerializer(file_obj).data)
 
     @action(detail=True, methods=["get"], url_path="signed-link")
@@ -130,7 +153,13 @@ class FileViewSet(viewsets.ModelViewSet):
         )
         return Response({"url": download_url, "token": token, "expires_in": expires_in})
 
-    @action(detail=True, methods=["get"], url_path="download")
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path="download",
+        authentication_classes=[],
+        permission_classes=[AllowAny],
+    )
     def download(self, request, pk=None):
         file_obj = self.get_object()
         token = request.query_params.get("token", "")

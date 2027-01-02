@@ -1,5 +1,7 @@
+import ipaddress
 import json
 import re
+import socket
 import urllib.parse
 import urllib.request
 import uuid
@@ -23,7 +25,7 @@ from apps.library.models import Hook, Lesson, Template
 from apps.library.serializers import HookSerializer, LessonSerializer, TemplateSerializer
 from apps.media.models import File, Link
 from apps.media.serializers import FileSerializer, LinkSerializer
-from apps.media.services import generate_signed_file_token
+from apps.media.services import generate_signed_file_token, validate_file_metadata
 from apps.parts.models import Part
 from apps.parts.serializers import PartSerializer
 from apps.profile.models import Profile
@@ -75,9 +77,9 @@ def _resolve_video(video_ref, queryset=None):
         return get_object_or_404(qs, id=parsed_uuid)
     except ValueError:
         normalized = raw.lstrip("#").upper()
-        for v in qs:
-            if _video_short_code(v.id) == normalized:
-                return v
+        for vid in qs.values_list("id", flat=True):
+            if _video_short_code(vid) == normalized:
+                return qs.get(id=vid)
         raise Http404(f"Video {video_ref} not found")
 
 
@@ -101,14 +103,18 @@ def _save_uploaded_media(
 ):
     if uploaded_file is not None:
         raw = uploaded_file.read()
+        orig_name = uploaded_file.name or f"{kind}.bin"
+        detected_mime = validate_file_metadata(
+            kind, orig_name, len(raw), header=raw[:32]
+        )
         file_obj = File.objects.create(
             video=video,
             part=part,
             kind=kind,
             role=role,
-            original_name=uploaded_file.name or f"{kind}.bin",
+            original_name=orig_name,
             size=len(raw),
-            mime=getattr(uploaded_file, "content_type", "") or "",
+            mime=detected_mime or getattr(uploaded_file, "content_type", "") or "",
             upload_status=File.UPLOAD_COMPLETED,
             uploaded_bytes=len(raw),
         )
@@ -142,7 +148,7 @@ class OpenOverviewView(_OpenAPIView):
     def get(self, request):
         profile = Profile.objects.first()
         videos = Video.objects.select_related("cover").prefetch_related(
-            "tags", "scripts", "parts__files", "insights"
+            "tags", "scripts", "parts__files", "insights", "links"
         )[:25]
         upcoming = PlannedPost.objects.all().order_by("planned_at")[:20]
         return Response(
@@ -170,13 +176,20 @@ class OpenVideosView(_OpenAPIView):
     """List or create videos directly without auth."""
 
     def get(self, request):
-        videos = Video.objects.select_related("cover").prefetch_related(
-            "tags", "scripts", "parts__files", "insights"
-        )[:50]
+        from apps.common.pagination import StandardResultsPagination
+
+        qs = Video.objects.select_related("cover").prefetch_related(
+            "tags", "scripts", "parts__files", "insights", "links"
+        )
+        paginator = StandardResultsPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        if page is not None:
+            serializer = VideoSerializer(page, many=True, context={"request": request})
+            return paginator.get_paginated_response(serializer.data)
         return Response(
             {
                 "results": VideoSerializer(
-                    videos, many=True, context={"request": request}
+                    qs[:50], many=True, context={"request": request}
                 ).data
             }
         )
@@ -208,7 +221,7 @@ class OpenVideoDetailView(_OpenAPIView):
         video = _resolve_video(
             video_id,
             Video.objects.select_related("cover").prefetch_related(
-                "tags", "scripts", "parts__files", "parts__prompts", "insights"
+                "tags", "scripts", "parts__files", "parts__prompts", "insights", "links"
             ),
         )
         script = Script.objects.filter(video=video).order_by("-version").first()
@@ -286,7 +299,12 @@ class OpenVideoScriptView(_OpenAPIView):
         if "cta" in request.data:
             script.cta = str(request.data.get("cta") or "")
         if "is_final" in request.data:
-            script.is_final = bool(request.data.get("is_final"))
+            raw_is_final = request.data.get("is_final")
+            script.is_final = (
+                raw_is_final.strip().lower() in ("1", "true", "yes")
+                if isinstance(raw_is_final, str)
+                else bool(raw_is_final)
+            )
 
         raw_links = request.data.get("links") or request.data.get("links_json")
         if isinstance(raw_links, list):
@@ -390,6 +408,12 @@ class OpenVideoPartsView(_OpenAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         part_status = str(request.data.get("status") or Part.STATUS_PENDING)
+        valid_statuses = {choice[0] for choice in Part.STATUS_CHOICES}
+        if part_status not in valid_statuses:
+            return Response(
+                {"status": [f'"{part_status}" is not a valid choice.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         notes = str(request.data.get("problem_notes") or request.data.get("text") or "")
         link_url = str(request.data.get("link_url") or request.data.get("link") or "")
 
@@ -433,7 +457,14 @@ class OpenVideoPartDetailView(_OpenAPIView):
             except (TypeError, ValueError):
                 return Response({"detail": "duration_s must be an integer."}, status=status.HTTP_400_BAD_REQUEST)
         if "status" in request.data:
-            part.status = str(request.data["status"])
+            new_status = str(request.data["status"])
+            valid_statuses = {choice[0] for choice in Part.STATUS_CHOICES}
+            if new_status not in valid_statuses:
+                return Response(
+                    {"status": [f'"{new_status}" is not a valid choice.']},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            part.status = new_status
         if "problem_notes" in request.data or "text" in request.data:
             part.problem_notes = str(request.data.get("problem_notes") or request.data.get("text") or "")
         if "link_url" in request.data or "link" in request.data:
@@ -607,8 +638,11 @@ class OpenLibraryView(_OpenAPIView):
             serializer = HookSerializer(data=request.data)
         elif item_type in ("prompt_template", "text_style", "template"):
             payload = dict(request.data)
-            if item_type in ("prompt_template", "text_style") and "kind" not in payload:
-                payload["kind"] = item_type
+            if "kind" not in payload:
+                if item_type == "prompt_template":
+                    payload["kind"] = Template.KIND_PROMPT
+                elif item_type == "text_style":
+                    payload["kind"] = Template.KIND_TEXT_STYLE
             serializer = TemplateSerializer(data=payload)
         elif item_type == "lesson":
             serializer = LessonSerializer(data=request.data)
@@ -655,6 +689,34 @@ class OpenNotificationsView(_OpenAPIView):
         )
 
 
+def _validate_public_http_url(url: str):
+    """Ensure URL is http/https and does not resolve to private/loopback/link-local IPs."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Invalid URL scheme or host.")
+    infos = socket.getaddrinfo(parsed.hostname, None)
+    if not infos:
+        raise ValueError("Unable to resolve host.")
+    for info in infos:
+        ip_str = info[4][0]
+        ip_obj = ipaddress.ip_address(ip_str)
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_reserved
+            or ip_obj.is_multicast
+            or ip_obj.is_unspecified
+        ):
+            raise ValueError("Disallowed target IP address.")
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_public_http_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 @extend_schema(responses=OpenApiTypes.OBJECT)
 class OpenUnfurlView(_OpenAPIView):
     """Server-side link metadata unfurling (Instagram, YouTube, TikTok, Web)."""
@@ -665,6 +727,11 @@ class OpenUnfurlView(_OpenAPIView):
             return Response({"detail": "Query param 'url' is required."}, status=status.HTTP_400_BAD_REQUEST)
         if not url.startswith(("http://", "https://")):
             url = f"https://{url}"
+
+        try:
+            _validate_public_http_url(url)
+        except (ValueError, socket.gaierror):
+            return Response({"detail": "Invalid or disallowed URL."}, status=status.HTTP_400_BAD_REQUEST)
 
         lower = url.lower()
         platform = (
@@ -705,7 +772,8 @@ class OpenUnfurlView(_OpenAPIView):
                     else "Mozilla/5.0 (compatible; MyMediaBot/1.0)"
                 )
                 req = urllib.request.Request(url, headers={"User-Agent": ua})
-                with urllib.request.urlopen(req, timeout=8) as resp:
+                opener = urllib.request.build_opener(_SafeRedirectHandler())
+                with opener.open(req, timeout=8) as resp:
                     html = resp.read().decode("utf-8", "ignore")
                 if not title:
                     m = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']*)', html, re.I)

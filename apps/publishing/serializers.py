@@ -30,7 +30,7 @@ class PublicationSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "media_id", "url", "error", "created_at", "updated_at"]
+        read_only_fields = ["id", "state", "media_id", "url", "error", "created_at", "updated_at"]
 
     def validate_caption(self, value):
         max_len = settings.VALIDATION_LIMITS["CAPTION_MAX_LENGTH"]

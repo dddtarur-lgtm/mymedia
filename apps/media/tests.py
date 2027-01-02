@@ -57,12 +57,13 @@ class MediaApiTests(APITestCase):
             self.assertEqual(link_resp.data["expires_in"], 3600)
             token = link_resp.data["token"]
 
-            # Download without X-Access-Key must be refused (401)
+            # Download without X-Access-Key succeeds with valid signed token
             no_key = self.client.get(f"/api/v1/files/{file_id}/download/?token={token}")
-            self.assertEqual(no_key.status_code, status.HTTP_401_UNAUTHORIZED)
+            self.assertEqual(no_key.status_code, status.HTTP_200_OK)
+            no_key.close()
 
-            # Download with bad token must be refused (403)
-            bad_token = self.client.get(f"/api/v1/files/{file_id}/download/?token=invalid", **self.headers)
+            # Download with bad token must be refused (403) even without X-Access-Key
+            bad_token = self.client.get(f"/api/v1/files/{file_id}/download/?token=invalid")
             self.assertEqual(bad_token.status_code, status.HTTP_403_FORBIDDEN)
 
             # Download with valid key + valid token succeeds

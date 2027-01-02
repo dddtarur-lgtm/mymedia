@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 from .models import Insight, RetentionPoint
 
@@ -38,6 +39,7 @@ class InsightSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
+    @transaction.atomic
     def create(self, validated_data):
         points_data = validated_data.pop("retention_points", [])
         insight = Insight.objects.create(**validated_data)
@@ -45,6 +47,7 @@ class InsightSerializer(serializers.ModelSerializer):
             RetentionPoint.objects.create(insight=insight, **pt)
         return insight
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         points_data = validated_data.pop("retention_points", None)
         for attr, val in validated_data.items():

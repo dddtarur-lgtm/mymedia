@@ -23,37 +23,43 @@ def refresh_expiring_instagram_tokens():
 
 
 @celery_app.task
-@transaction.atomic
 def publish_publication(publication_id: str):
     """Idempotent task to publish a scheduled or immediate publication."""
-    pub = Publication.objects.select_for_update().filter(id=publication_id).first()
-    if not pub:
-        return "not_found"
-    if pub.state in (Publication.STATE_PUBLISHED, Publication.STATE_PROCESSING):
-        return f"skipped_{pub.state}"
+    with transaction.atomic():
+        pub = Publication.objects.select_for_update().filter(id=publication_id).first()
+        if not pub:
+            return "not_found"
+        if pub.state in (Publication.STATE_PUBLISHED, Publication.STATE_PROCESSING):
+            return f"skipped_{pub.state}"
 
-    account = SocialAccount.objects.first()
-    if not account:
-        pub.state = Publication.STATE_FAILED
-        pub.error = "Reconnect Instagram"
+        account = SocialAccount.objects.first()
+        if not account:
+            pub.state = Publication.STATE_FAILED
+            pub.error = "Reconnect Instagram"
+            pub.save(update_fields=["state", "error", "updated_at"])
+            return "no_account"
+
+        pub.state = Publication.STATE_PROCESSING
+        pub.error = ""
         pub.save(update_fields=["state", "error", "updated_at"])
-        return "no_account"
-
-    pub.state = Publication.STATE_PROCESSING
-    pub.error = ""
-    pub.save(update_fields=["state", "error", "updated_at"])
 
     try:
         result = InstagramService.publish_publication(pub, account)
-        pub.state = Publication.STATE_PUBLISHED
-        pub.media_id = result["media_id"]
-        pub.url = result.get("url", "")
-        pub.save(update_fields=["state", "media_id", "url", "updated_at"])
+        with transaction.atomic():
+            Publication.objects.filter(id=pub.id).update(
+                state=Publication.STATE_PUBLISHED,
+                media_id=result["media_id"],
+                url=result.get("url", ""),
+                updated_at=timezone.now(),
+            )
         return "published"
     except InstagramError as exc:
-        pub.state = Publication.STATE_FAILED
-        pub.error = exc.user_message
-        pub.save(update_fields=["state", "error", "updated_at"])
+        with transaction.atomic():
+            Publication.objects.filter(id=pub.id).update(
+                state=Publication.STATE_FAILED,
+                error=exc.user_message,
+                updated_at=timezone.now(),
+            )
         return f"failed:{exc.code}"
 
 
@@ -85,6 +91,11 @@ def purge_expired_trash():
         ("media", "Link"),
     ]:
         model = apps.get_model(app_label, model_name)
-        deleted_count, _ = model.all_objects.filter(deleted_at__lte=cutoff).delete()
+        qs = model.all_objects.filter(deleted_at__lte=cutoff)
+        if model_name == "File":
+            for f_obj in qs:
+                if f_obj.upload:
+                    f_obj.upload.delete(save=False)
+        deleted_count, _ = qs.delete()
         purged += deleted_count
     return purged

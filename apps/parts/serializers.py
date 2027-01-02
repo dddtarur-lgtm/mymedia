@@ -20,6 +20,20 @@ class PromptSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
         extra_kwargs = {"version": {"required": False}}
 
+    def validate(self, attrs):
+        part = attrs.get("part", getattr(self.instance, "part", None))
+        kind = attrs.get("kind", getattr(self.instance, "kind", Prompt.KIND_GENERATE))
+        version = attrs.get("version", getattr(self.instance, "version", None))
+        if part is not None and version is not None:
+            qs = Prompt.objects.filter(part=part, kind=kind, version=version)
+            if self.instance is not None:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {"version": "A prompt with this part, kind, and version already exists."}
+                )
+        return attrs
+
     def create(self, validated_data):
         if "version" not in validated_data or not validated_data["version"]:
             last = (

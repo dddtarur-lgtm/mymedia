@@ -59,6 +59,11 @@ class TrashListView(APIView):
                     }
                 )
         items.sort(key=lambda x: x["deleted_at"], reverse=True)
+        from apps.common.pagination import StandardResultsPagination
+        paginator = StandardResultsPagination()
+        page = paginator.paginate_queryset(items, request, view=self)
+        if page is not None:
+            return paginator.get_paginated_response(page)
         return Response({"results": items, "count": len(items)})
 
 
@@ -86,6 +91,11 @@ class TrashPurgeView(APIView):
     def post(self, request):
         item_type = request.data.get("type")
         item_id = request.data.get("id")
+        if bool(item_type) != bool(item_id):
+            return Response(
+                {"detail": "Both 'type' and 'id' are required to purge a single item."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if item_type and item_id:
             model = _get_trash_model(item_type)
             if not model:

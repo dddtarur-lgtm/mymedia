@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import F, Q
 from apps.common.models import BaseModel
 
 
@@ -39,6 +40,12 @@ class ScriptRow(BaseModel):
 
     class Meta:
         ordering = ["order", "start_s"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(start_s__gte=0) & Q(end_s__gt=F("start_s")),
+                name="scriptrow_valid_time_range",
+            )
+        ]
 
     def __str__(self):
         return f"Row {self.order} ({self.start_s}s-{self.end_s}s)"

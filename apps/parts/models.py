@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from apps.common.models import BaseModel, SoftDeleteModel
 
 
@@ -26,6 +27,12 @@ class Part(SoftDeleteModel):
 
     class Meta:
         ordering = ["order", "created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(duration_s__gte=1) & Q(duration_s__lte=60),
+                name="part_duration_1_to_60",
+            )
+        ]
 
     def __str__(self):
         return f"Part {self.order} ({self.duration_s}s)"
@@ -51,6 +58,12 @@ class Prompt(BaseModel):
 
     class Meta:
         ordering = ["kind", "-version"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["part", "kind", "version"],
+                name="unique_prompt_part_kind_version",
+            )
+        ]
 
     def __str__(self):
         return f"{self.kind} v{self.version}"

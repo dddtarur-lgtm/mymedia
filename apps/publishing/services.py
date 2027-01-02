@@ -182,7 +182,22 @@ class InstagramService:
 
         token = decrypt_token(account.encrypted_token)
         media_file = publication.files.filter(deleted_at__isnull=True).first()
-        media_url = media_file.external_url if (media_file and media_file.external_url) else ""
+        media_url = ""
+        if media_file:
+            if media_file.external_url:
+                media_url = media_file.external_url
+            elif media_file.upload:
+                try:
+                    candidate = media_file.upload.url
+                    if isinstance(candidate, str) and candidate.startswith(("http://", "https://")):
+                        media_url = candidate
+                except Exception:
+                    pass
+        if not media_url:
+            raise InstagramError(
+                "missing_media_url",
+                "Attached media has no reachable public URL for Instagram.",
+            )
 
         # 1. Create media container
         container_payload = {

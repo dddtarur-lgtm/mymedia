@@ -50,7 +50,9 @@ def validate_file_metadata(kind: str, filename: str, size: int, header: bytes | 
     if size > max_bytes:
         raise ValidationError({"size": f"File size exceeds max allowed {max_bytes} bytes for {kind}."})
 
-    if header is not None and len(header) >= 4:
+    if header is not None:
+        if len(header) < 4:
+            raise ValidationError({"file": "File is too small or invalid."})
         detected = detect_magic_mime(header)
         if detected is None:
             raise ValidationError({"file": f"File content does not match a valid {kind} signature."})

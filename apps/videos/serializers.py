@@ -260,12 +260,21 @@ class BookmarkSerializer(serializers.ModelSerializer):
         }
 
     def validate(self, attrs):
-        video = attrs.get("video")
-        script = attrs.get("script")
-        hook = attrs.get("hook")
+        video = attrs.get("video", getattr(self.instance, "video", None))
+        script = attrs.get("script", getattr(self.instance, "script", None))
+        hook = attrs.get("hook", getattr(self.instance, "hook", None))
         set_count = sum(1 for item in (video, script, hook) if item is not None)
         if set_count != 1:
             raise serializers.ValidationError(
                 "Bookmark must specify exactly one of video, script, or hook."
             )
+        for field_name, target in (("video", video), ("script", script), ("hook", hook)):
+            if target is not None:
+                qs = Bookmark.objects.filter(**{field_name: target})
+                if self.instance is not None:
+                    qs = qs.exclude(pk=self.instance.pk)
+                if qs.exists():
+                    raise serializers.ValidationError(
+                        {field_name: f"A bookmark for this {field_name} already exists."}
+                    )
         return attrs
