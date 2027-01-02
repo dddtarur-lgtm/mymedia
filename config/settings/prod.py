@@ -24,14 +24,35 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     *MIDDLEWARE[1:],  # noqa: F405
 ]
-STORAGES = {
-    "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
-    "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
-    },
-}
+_supabase_bucket = os.environ.get("SUPABASE_STORAGE_BUCKET", "")
+_supabase_s3_endpoint = os.environ.get("SUPABASE_S3_ENDPOINT", "")
+if _supabase_bucket and _supabase_s3_endpoint:
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": _supabase_bucket,
+                "endpoint_url": _supabase_s3_endpoint,
+                "access_key": os.environ.get("SUPABASE_S3_ACCESS_KEY", ""),
+                "secret_key": os.environ.get("SUPABASE_S3_SECRET_KEY", ""),
+                "region_name": os.environ.get("SUPABASE_S3_REGION", "eu-west-1"),
+                "default_acl": None,
+                "querystring_auth": True,
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        },
+    }
+else:
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        },
+    }
 
 SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)  # noqa: F405
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

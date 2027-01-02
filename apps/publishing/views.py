@@ -1,4 +1,6 @@
 from django.utils.dateparse import parse_datetime
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
@@ -13,6 +15,7 @@ from .tasks import publish_publication
 class InstagramConnectView(APIView):
     """Returns the Instagram Login OAuth URL with signed CSRF state."""
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
         url, state = InstagramService.build_connect_url()
         return Response({"authorize_url": url, "state": state})
@@ -45,11 +48,13 @@ class InstagramCallbackView(APIView):
         )
         return Response(SocialAccountSerializer(account).data)
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
         state = request.query_params.get("state", "")
         code = request.query_params.get("code", "")
         return self._handle_callback(state, code)
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         state = request.data.get("state", "")
         code = request.data.get("code", "")
@@ -59,6 +64,7 @@ class InstagramCallbackView(APIView):
 class InstagramDisconnectView(APIView):
     """Deletes stored Instagram social accounts and encrypted tokens."""
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         SocialAccount.objects.all().delete()
         return Response({"detail": "Instagram disconnected."})
@@ -67,6 +73,7 @@ class InstagramDisconnectView(APIView):
 class InstagramStatusView(APIView):
     """Returns connected Instagram account status without exposing tokens."""
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
         account = SocialAccount.objects.first()
         if not account:

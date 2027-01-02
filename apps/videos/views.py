@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils.dateparse import parse_date, parse_datetime
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -18,7 +20,11 @@ class VideoViewSet(viewsets.ModelViewSet):
     ordering_fields = ["updated_at", "created_at", "planned_at", "title"]
 
     def get_queryset(self):
-        return Video.objects.prefetch_related("tags", "scripts", "parts__files").all()
+        return (
+            Video.objects.select_related("cover")
+            .prefetch_related("tags", "scripts", "parts__files", "insights", "links")
+            .all()
+        )
 
     def perform_destroy(self, instance):
         instance.soft_delete()
@@ -51,6 +57,7 @@ class VideoViewSet(viewsets.ModelViewSet):
                 duration_s=part.duration_s,
                 status="pending",
                 problem_notes=part.problem_notes,
+                link_url=part.link_url,
             )
             for prompt in part.prompts.all():
                 prompt.__class__.objects.create(
@@ -71,6 +78,9 @@ class VideoViewSet(viewsets.ModelViewSet):
                 hook=script.hook,
                 caption=script.caption,
                 cta=script.cta,
+                body=script.body,
+                links_json=script.links_json,
+                images_json=script.images_json,
             )
             for row in script.rows.all():
                 row.__class__.objects.create(
@@ -113,6 +123,7 @@ class BookmarkViewSet(viewsets.ModelViewSet):
     filterset_fields = ["video", "script", "hook"]
 
 
+@extend_schema(responses=OpenApiTypes.OBJECT)
 class DashboardView(APIView):
     """Returns dashboard counts by status and recent videos."""
 
@@ -125,7 +136,10 @@ class DashboardView(APIView):
             total += row["count"]
 
         trash_count = Video.all_objects.filter(deleted_at__isnull=False).count()
-        recent = Video.objects.prefetch_related("tags", "scripts", "parts__files")[:5]
+        recent = (
+            Video.objects.select_related("cover")
+            .prefetch_related("tags", "scripts", "parts__files", "insights", "links")[:5]
+        )
 
         return Response(
             {
@@ -134,16 +148,19 @@ class DashboardView(APIView):
                     "total": total,
                     "trash": trash_count,
                 },
-                "recent_videos": VideoSerializer(recent, many=True).data,
+                "recent_videos": VideoSerializer(recent, many=True, context={"request": request}).data,
             }
         )
 
 
+@extend_schema(responses=OpenApiTypes.OBJECT)
 class SearchView(APIView):
     """Filtered search across videos, 20 per page."""
 
     def get(self, request):
-        qs = Video.objects.prefetch_related("tags", "scripts", "parts__files").all()
+        qs = Video.objects.select_related("cover").prefetch_related(
+            "tags", "scripts", "parts__files", "links"
+        ).all()
         q = request.query_params.get("q", "").strip()
         if q:
             qs = qs.filter(

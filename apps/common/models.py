@@ -60,3 +60,18 @@ class SoftDeleteModel(BaseModel):
     def restore(self):
         self.deleted_at = None
         self.save(update_fields=["deleted_at", "updated_at"])
+
+
+class AINotification(BaseModel):
+    """Stores activity notifications when an AI tool creates or updates content via Open APIs."""
+
+    action = models.CharField(max_length=20)
+    entity_type = models.CharField(max_length=32)
+    entity_id = models.CharField(max_length=64, blank=True, default="")
+    video_id = models.CharField(max_length=64, blank=True, default="")
+    title = models.CharField(max_length=200)
+    message = models.TextField(blank=True, default="")
+    platform = models.CharField(max_length=40, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]

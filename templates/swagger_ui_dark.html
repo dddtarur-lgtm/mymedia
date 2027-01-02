@@ -1,0 +1,136 @@
+{% extends "drf_spectacular/swagger_ui.html" %}
+
+{% block head %}
+{{ block.super }}
+<style id="mymedia-swagger-dark">
+  :root {
+    --mm-bg: #17151c;
+    --mm-card: #221f2b;
+    --mm-surface: #2d2938;
+    --mm-line: #38333f;
+    --mm-ink: #f5f1ee;
+    --mm-muted: #b8b2c0;
+    --mm-coral: #ff6b76;
+    --mm-mint: #3ec9b0;
+  }
+
+  html.mm-dark body {
+    background: var(--mm-bg) !important;
+    color: var(--mm-ink) !important;
+  }
+
+  html.mm-dark .swagger-ui,
+  html.mm-dark .swagger-ui .info .title,
+  html.mm-dark .swagger-ui .info p,
+  html.mm-dark .swagger-ui .info li,
+  html.mm-dark .swagger-ui .opblock-tag,
+  html.mm-dark .swagger-ui .opblock .opblock-summary-operation-id,
+  html.mm-dark .swagger-ui .opblock .opblock-summary-path,
+  html.mm-dark .swagger-ui .opblock .opblock-summary-description,
+  html.mm-dark .swagger-ui .opblock-description-wrapper p,
+  html.mm-dark .swagger-ui .parameter__name,
+  html.mm-dark .swagger-ui .parameter__type,
+  html.mm-dark .swagger-ui table thead tr td,
+  html.mm-dark .swagger-ui table thead tr th,
+  html.mm-dark .swagger-ui .response-col_status,
+  html.mm-dark .swagger-ui .response-col_description,
+  html.mm-dark .swagger-ui .model-title,
+  html.mm-dark .swagger-ui .model,
+  html.mm-dark .swagger-ui label,
+  html.mm-dark .swagger-ui .tab li button.tablinks {
+    color: var(--mm-ink) !important;
+  }
+
+  html.mm-dark .swagger-ui .scheme-container,
+  html.mm-dark .swagger-ui .opblock .opblock-section-header,
+  html.mm-dark .swagger-ui section.models,
+  html.mm-dark .swagger-ui .model-box {
+    background: var(--mm-card) !important;
+    border-color: var(--mm-line) !important;
+    box-shadow: none !important;
+  }
+
+  html.mm-dark .swagger-ui .opblock {
+    background: var(--mm-card) !important;
+    border-color: var(--mm-line) !important;
+  }
+
+  html.mm-dark .swagger-ui .opblock-body pre.microlight,
+  html.mm-dark .swagger-ui textarea,
+  html.mm-dark .swagger-ui input[type="text"],
+  html.mm-dark .swagger-ui input[type="password"],
+  html.mm-dark .swagger-ui select {
+    background: var(--mm-surface) !important;
+    color: var(--mm-ink) !important;
+    border-color: var(--mm-line) !important;
+  }
+
+  html.mm-dark .swagger-ui .btn {
+    color: var(--mm-ink) !important;
+    border-color: var(--mm-line) !important;
+    background: var(--mm-surface) !important;
+  }
+
+  html.mm-dark .swagger-ui .btn.execute {
+    background: var(--mm-coral) !important;
+    border-color: var(--mm-coral) !important;
+    color: #fff !important;
+  }
+
+  html.mm-dark .swagger-ui .btn.authorize {
+    border-color: var(--mm-mint) !important;
+    color: var(--mm-mint) !important;
+  }
+
+  html.mm-dark .swagger-ui svg {
+    fill: var(--mm-ink);
+  }
+
+  #mm-theme-toggle {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 9999;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--mm-line);
+    background: var(--mm-card);
+    color: var(--mm-ink);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  }
+
+  html:not(.mm-dark) #mm-theme-toggle {
+    background: #ffffff;
+    color: #221f2b;
+    border-color: #e5e7eb;
+  }
+</style>
+<script>
+  (function () {
+    var saved = localStorage.getItem("mm_swagger_theme") || "dark";
+    if (saved === "dark") document.documentElement.classList.add("mm-dark");
+  })();
+</script>
+{% endblock head %}
+
+{% block body %}
+{{ block.super }}
+<button id="mm-theme-toggle" type="button" onclick="mmToggleTheme()">Light Mode</button>
+<script>
+  function mmSyncLabel() {
+    var btn = document.getElementById("mm-theme-toggle");
+    var isDark = document.documentElement.classList.contains("mm-dark");
+    if (btn) btn.textContent = isDark ? "Light Mode" : "Dark Mode";
+  }
+  function mmToggleTheme() {
+    var isDark = document.documentElement.classList.toggle("mm-dark");
+    localStorage.setItem("mm_swagger_theme", isDark ? "dark" : "light");
+    mmSyncLabel();
+  }
+  mmSyncLabel();
+</script>
+{% endblock body %}

@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from apps.common.throttling import UploadRateThrottle
 from apps.parts.models import Part
@@ -65,6 +66,20 @@ class FileViewSet(viewsets.ModelViewSet):
             return Response({"file": ["No file chunk provided."]}, status=status.HTTP_400_BAD_REQUEST)
 
         chunk_bytes = chunk.read()
+        limits = settings.VALIDATION_LIMITS
+        max_bytes = (
+            limits.get("MAX_VIDEO_SIZE_BYTES", 200 * 1024 * 1024)
+            if file_obj.kind == File.KIND_VIDEO
+            else limits.get("MAX_AUDIO_SIZE_BYTES", 50 * 1024 * 1024)
+            if file_obj.kind == File.KIND_AUDIO
+            else limits.get("MAX_IMAGE_SIZE_BYTES", 20 * 1024 * 1024)
+        )
+        if (file_obj.uploaded_bytes + len(chunk_bytes)) > max_bytes:
+            return Response(
+                {"file": ["Upload exceeds maximum allowed file size."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         if not file_obj.upload:
             rel_path = random_upload_path(file_obj, file_obj.original_name or "upload.bin")
             file_obj.upload.save(rel_path.split("/")[-1], ContentFile(chunk_bytes), save=False)
@@ -127,7 +142,10 @@ class FileViewSet(viewsets.ModelViewSet):
         if not file_obj.upload:
             return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
         content_type = file_obj.mime or mimetypes.guess_type(file_obj.original_name)[0] or "application/octet-stream"
-        return FileResponse(file_obj.upload.open("rb"), content_type=content_type)
+        try:
+            return FileResponse(file_obj.upload.open("rb"), content_type=content_type)
+        except FileNotFoundError:
+            return Response({"detail": "File blob missing"}, status=status.HTTP_404_NOT_FOUND)
 
     @action(detail=True, methods=["post"])
     def restore(self, request, pk=None):

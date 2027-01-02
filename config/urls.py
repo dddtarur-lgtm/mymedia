@@ -1,5 +1,7 @@
 from django.conf import settings
 from django.urls import include, path
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -25,9 +27,10 @@ class DocsSchemaView(PublicInDebugMixin, SpectacularAPIView):
 
 
 class DocsSwaggerView(PublicInDebugMixin, SpectacularSwaggerView):
-    pass
+    template_name = "swagger_ui_dark.html"
 
 
+@extend_schema(responses=OpenApiTypes.OBJECT)
 class RootStatusView(APIView):
     """Public root endpoint returning API status and documentation links."""
 

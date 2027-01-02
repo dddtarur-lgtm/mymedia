@@ -2,7 +2,10 @@ from datetime import timedelta
 from django.apps import apps
 from django.conf import settings
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -22,6 +25,7 @@ def _get_trash_model(item_type: str):
     return apps.get_model(*target)
 
 
+@extend_schema(responses=OpenApiTypes.OBJECT)
 class HealthCheckView(APIView):
     """Verifies server health and X-Access-Key validity."""
 
@@ -29,6 +33,7 @@ class HealthCheckView(APIView):
         return Response({"status": "ok", "version": "v1"})
 
 
+@extend_schema(responses=OpenApiTypes.OBJECT)
 class TrashListView(APIView):
     """Lists all soft-deleted items across Video, Part, File, and Link."""
 
@@ -57,6 +62,7 @@ class TrashListView(APIView):
         return Response({"results": items, "count": len(items)})
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
 class TrashRestoreView(APIView):
     """Restores a soft-deleted item from Trash."""
 
@@ -73,6 +79,7 @@ class TrashRestoreView(APIView):
         return Response({"detail": "Restored", "type": item_type, "id": str(obj.id)})
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
 class TrashPurgeView(APIView):
     """Permanently deletes a soft-deleted item or all expired items (>30 days)."""
 
@@ -86,6 +93,8 @@ class TrashPurgeView(APIView):
             obj = model.all_objects.filter(id=item_id, deleted_at__isnull=False).first()
             if not obj:
                 return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+            if item_type == "file" and getattr(obj, "upload", None):
+                obj.upload.delete(save=False)
             obj.delete()
             return Response({"detail": "Permanently deleted"})
 
@@ -93,8 +102,13 @@ class TrashPurgeView(APIView):
         retention_days = settings.VALIDATION_LIMITS.get("TRASH_RETENTION_DAYS", 30)
         cutoff = timezone.now() - timedelta(days=retention_days)
         purged_count = 0
-        for app_label, model_name in TRASH_MODELS.values():
+        for item_type, (app_label, model_name) in TRASH_MODELS.items():
             model = apps.get_model(app_label, model_name)
-            deleted_count, _ = model.all_objects.filter(deleted_at__lte=cutoff).delete()
+            qs = model.all_objects.filter(deleted_at__lte=cutoff)
+            if item_type == "file":
+                for f_obj in qs:
+                    if getattr(f_obj, "upload", None):
+                        f_obj.upload.delete(save=False)
+            deleted_count, _ = qs.delete()
             purged_count += deleted_count
         return Response({"detail": "Purged expired trash", "purged_count": purged_count})

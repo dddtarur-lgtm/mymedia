@@ -31,6 +31,9 @@ class ScriptViewSet(viewsets.ModelViewSet):
             "hook": request.data.get("hook", script.hook),
             "caption": request.data.get("caption", script.caption),
             "cta": request.data.get("cta", script.cta),
+            "body": request.data.get("body", script.body),
+            "links_json": request.data.get("links_json", script.links_json),
+            "images_json": request.data.get("images_json", script.images_json),
         }
         if "rows" in request.data:
             payload["rows"] = request.data["rows"]
@@ -102,6 +105,9 @@ class ScriptViewSet(viewsets.ModelViewSet):
             hook=source.hook,
             caption=source.caption,
             cta=source.cta,
+            body=source.body,
+            links_json=source.links_json,
+            images_json=source.images_json,
         )
         for row in source.rows.all():
             ScriptRow.objects.create(

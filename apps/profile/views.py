@@ -1,6 +1,8 @@
 from django.apps import apps
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -10,6 +12,8 @@ from .serializers import ProfileSerializer, SettingsSerializer
 
 class ProfileView(APIView):
     """Retrieve or update the single user's profile."""
+
+    serializer_class = ProfileSerializer
 
     def get(self, request):
         profile = Profile.get_solo()
@@ -33,6 +37,8 @@ class ProfileView(APIView):
 class SettingsView(APIView):
     """Retrieve or update app settings (languages, theme, timezone)."""
 
+    serializer_class = SettingsSerializer
+
     def get(self, request):
         profile = Profile.get_solo()
         return Response(SettingsSerializer(profile).data)
@@ -48,18 +54,19 @@ class SettingsView(APIView):
 class ExportDataView(APIView):
     """Export all user data as JSON (excluding encrypted tokens)."""
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
         export_specs = [
             ("profile", "profile", "Profile", ["id", "name", "languages", "theme", "timezone", "created_at", "updated_at"]),
             ("tags", "videos", "Tag", ["id", "name", "created_at", "updated_at"]),
             ("videos", "videos", "Video", ["id", "title", "topic", "goal", "platform", "status", "planned_at", "posted_at", "cover_id", "audio_ok", "text_ok", "deleted_at", "created_at", "updated_at"]),
             ("bookmarks", "videos", "Bookmark", ["id", "video_id", "script_id", "hook_id", "created_at", "updated_at"]),
-            ("scripts", "scripts", "Script", ["id", "video_id", "language", "version", "is_final", "hook", "caption", "cta", "created_at", "updated_at"]),
+            ("scripts", "scripts", "Script", ["id", "video_id", "language", "version", "is_final", "hook", "caption", "cta", "body", "links_json", "images_json", "created_at", "updated_at"]),
             ("script_rows", "scripts", "ScriptRow", ["id", "script_id", "order", "start_s", "end_s", "voice", "screen_text", "visual", "sound", "created_at", "updated_at"]),
-            ("parts", "parts", "Part", ["id", "video_id", "order", "duration_s", "status", "problem_notes", "deleted_at", "created_at", "updated_at"]),
+            ("parts", "parts", "Part", ["id", "video_id", "order", "duration_s", "status", "problem_notes", "link_url", "deleted_at", "created_at", "updated_at"]),
             ("prompts", "parts", "Prompt", ["id", "part_id", "kind", "version", "text", "tool", "result_note", "created_at", "updated_at"]),
             ("files", "media", "File", ["id", "video_id", "part_id", "kind", "role", "external_url", "size", "mime", "language", "original_name", "upload_status", "deleted_at", "created_at", "updated_at"]),
-            ("links", "media", "Link", ["id", "video_id", "kind", "url", "title", "deleted_at", "created_at", "updated_at"]),
+            ("links", "media", "Link", ["id", "video_id", "kind", "url", "title", "platform", "description", "thumbnail_url", "author", "deleted_at", "created_at", "updated_at"]),
             ("insights", "insights", "Insight", ["id", "video_id", "language", "captured_at", "views", "avg_watch_s", "retention_3s", "likes", "sends", "saves", "created_at", "updated_at"]),
             ("retention_points", "insights", "RetentionPoint", ["id", "insight_id", "second", "percent", "created_at", "updated_at"]),
             ("hooks", "library", "Hook", ["id", "text", "language", "type", "video_id", "retention_3s", "created_at", "updated_at"]),
@@ -82,6 +89,7 @@ class ExportDataView(APIView):
 class DeleteAllDataView(APIView):
     """Permanently delete all records, uploaded files, and Instagram tokens."""
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     @transaction.atomic
     def post(self, request):
         if request.data.get("confirm") is not True:
